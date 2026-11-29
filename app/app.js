@@ -9,7 +9,7 @@
   // ---------- Configuración ----------
   // id = app en webOS (TV LG) · android = paquetes posibles en Android TV / Google TV / Fire TV.
   // Si una app no está instalada, verás un aviso.
-  var APP_BUILD = '2.15.5';   // lo escribe make-version.py: versión del código que está corriendo
+  var APP_BUILD = '2.16.0';   // lo escribe make-version.py: versión del código que está corriendo
   var IS_ANDROID = typeof window.Android !== 'undefined';
   // ¿Celular/tablet o TV? En Android lo dice la app; en un navegador se deduce por la pantalla táctil.
   var IS_PHONE = (function () {
@@ -86,8 +86,16 @@
       android: ['com.wbd.stream', 'com.hbo.hbonow', 'com.hbo.max.android.tv'] },
     { name: 'Apple TV',     id: 'com.apple.appletv',          color: '#333333', glyph: 'tv',
       android: ['com.apple.atve.androidtv.appletv', 'com.apple.atve.amazon.appletv', 'com.apple.atve.sony.appletv'] },
-    { name: 'Pluto TV',     id: 'com.pluto.tv',               color: '#2b2b6b', glyph: '◐',
-      android: ['tv.pluto.android'] },
+    { name: 'Pluto TV',     id: 'com.pluto.tv',               color: '#2b2b6b', glyph: '◐', web: 'https://pluto.tv/latam/on-demand',
+      android: ['tv.pluto.android'], about: 'Películas y series a pedido gratis, con comerciales. Tiene sección en español.' },
+    { name: 'ViX',          color: '#f05a28', glyph: 'V', web: 'https://vix.com/es-es',
+      android: ['com.univision.prendetv'], about: 'Miles de películas y novelas en español latino, gratis con comerciales.' },
+    { name: 'Tubi',         color: '#7408ff', glyph: 'T', web: 'https://tubitv.com/category/spanish_language',
+      android: ['com.tubitv'], about: 'Películas gratis con comerciales, con una sección en español.' },
+    { name: 'Plex',         id: 'cdp-30',                     color: '#1f1f1f', glyph: '▸', web: 'https://watch.plex.tv/es/movies',
+      android: ['com.plexapp.android'], about: 'Películas gratis con comerciales; también muestra las películas de tu propio servidor Plex.' },
+    { name: 'Ondamedia',    color: '#2a9fb0', glyph: 'O', web: 'https://ondamedia.cl/',
+      about: 'Cine chileno gratis del Ministerio de las Culturas.' },
     { name: 'LG Channels',  id: 'com.webos.app.lgchannels',   color: '#a50034', glyph: 'LG', webosOnly: true },
     { name: 'Spotify',      id: 'spotify-beehive',            color: '#1db954', glyph: '♫',
       android: ['com.spotify.tv.android', 'com.spotify.music'] },
@@ -449,6 +457,7 @@
   }
   function launchApp(app) {
     if (app.builtin === 'browser') { openWeb(''); return; }
+    if (!(IS_ANDROID ? app.android : app.id) && app.web) { openWeb(app.web); return; }   // sin app para este equipo: su página
     if (IS_ANDROID) {
       var ok = false;
       try { ok = window.Android.launchApp(JSON.stringify(app.android || [])); } catch (e) { ok = false; }
@@ -852,6 +861,7 @@
     if (el.tagName === 'INPUT' && !editOnOk) el.focus();
     else if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     if (el.classList.contains('ch')) scrollGridTo(el);
+    else if (el.classList.contains('mcard')) mvScrollTo(el);
     else if (el.scrollIntoView && !el.classList.contains('key')) el.scrollIntoView({ block: 'nearest' });
   }
   function scrollGridTo(el) {
@@ -911,13 +921,14 @@
     currentView = name;
     document.documentElement.setAttribute('data-view', name);
     if (name === 'settings' && IS_PHONE) tvUpdateUi();
-    ['apps', 'live', 'settings'].forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== name); });
+    ['apps', 'live', 'movies', 'settings'].forEach(function (v) { $('view-' + v).classList.toggle('hidden', v !== name); });
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
       t.classList.toggle('active', t.getAttribute('data-view') === name);
     });
     if (name === 'live' && !channels.length && !loadingChannels) loadChannels();
     if (name === 'live') setTimeout(loadLogos, 0);
     if (name === 'settings') { renderM3uLists(); updateSettingsInfo(); adminSync(); }
+    if (name === 'movies') mvRender();
     wallSync();
   }
 
@@ -1090,7 +1101,7 @@
       lastDead = deadSet;
       var alive = function (c) { return !deadSet[deadKey(c.url)]; };
       lists[0] = lists[0].filter(alive); lists[2] = lists[2].filter(alive);
-      var labels = {};
+      var labels = {}, vods = [];
       channels = [];
       lists[0].forEach(function (c) { var k0 = normName(c.name); seen[k0] = 1; if (FUT_CHILE[k0]) c.futbol = true; channels.push(c); });
       lists[4].filter(alive).forEach(function (c) {
@@ -1108,11 +1119,17 @@
         while (labels[lab]) lab = m3uLabel(x.u) + ' ' + (n++);   // dos listas con el mismo nombre
         labels[lab] = 1;
         x.list.filter(alive).forEach(function (c) {
+          if (isVod(c, c.group)) {       // película (video .mp4, .mkv…): va a «Películas», con su portada
+            c.group = (c.group || '').replace(/^\s*(vod|pel[ií]culas?|movies?)\s*[-|:·»]*\s*/i, '') || c.group || lab;
+            if (VOD_GROUP_RE.test(c.group)) c.group = 'Películas';
+            vods.push(c); return;
+          }
           var k = normName(c.name);
           if (seen[k]) return;         // ya está en otra lista
           seen[k] = 1; c.group = lab; channels.push(c);
         });
       });
+      mvSetItems(mvCatalog.concat(vods));
       var urls = {};
       channels.forEach(function (c) { urls[deadKey(c.url)] = 1; });
       lists[2].forEach(function (c) {
@@ -1571,6 +1588,9 @@
     $('osdName').textContent = (isFav(nowCh) ? '★ ' : '') + nowCh.name;
     $('pipName').textContent = nowCh.name;
     $('osdLogo').src = nowCh.logo || ''; $('osdLogo').style.display = nowCh.logo ? '' : 'none';
+    if (!OSD_LIVE_HINT) OSD_LIVE_HINT = $('osdHint').innerHTML;
+    $('osdHint').innerHTML = nowCh.vod ? '<span id="vodTime"></span><br>◀▶ 10 s atrás / adelante · OK pausa · ATRÁS volver a las películas' : OSD_LIVE_HINT;
+    $('player').classList.toggle('vod', !!nowCh.vod);
     showOsd();
     stopVideo();
     clearTimeout(startTimer);
@@ -1583,7 +1603,7 @@
     markPlaying();
     if (sideOpen) updateSideMarks();
   }
-  var startTimer = null;
+  var startTimer = null, OSD_LIVE_HINT = '';
   var HLS_CONFIG = {
     enableWorker: true, lowLatencyMode: false, startLevel: -1,
     capLevelToPlayerSize: true,          // en PiP usa una calidad menor
@@ -1675,7 +1695,8 @@
   }
   function startStream(ch) {
     var video = $('video');
-    if (window.Hls && window.Hls.isSupported()) {
+    if (ch.vod) vodResume(video, ch);
+    if (window.Hls && window.Hls.isSupported() && !(ch.vod && !/\.m3u8(\?|$)/i.test(ch.url))) {
       HLS_CONFIG.abrEwmaDefaultEstimate = savedBandwidth();
       if (!HLS_CONFIG.pLoader) { var PLm = makePLoader(); if (PLm) HLS_CONFIG.pLoader = PLm; }
       hls = new window.Hls(HLS_CONFIG);
@@ -1706,6 +1727,7 @@
   }
   var zapRapid = false;
   function zap(step) {                         // ▲▼ salta los videos de YouTube (no son canales en vivo)
+    if (nowCh && nowCh.vod) { vodSeek(step * 10); return; }
     zapRapid = true;
     var n = zapList.length, i = zapIdx;
     for (var k = 0; k < n; k++) { i = (i + step + n) % n; if (!zapList[i].yt) break; }
@@ -1738,6 +1760,7 @@
     setFocus(el || focused || document.querySelector('.chip.active'));
   }
   function stopPlayer() {
+    vodSave(true);
     clearTimeout(startTimer);
     webPipExit();
     stopVideo(); nowCh = null; setMode('none'); markPlaying();
@@ -1768,6 +1791,7 @@
   }
   function playError() {
     $('spinner').classList.add('hidden');
+    if (nowCh && nowCh.vod) { $('playerError').textContent = 'Esta película no se puede reproducir ahora (el enlace no responde o el formato no es compatible). ATRÁS para volver.'; $('playerError').classList.remove('hidden'); return; }
     $('playerError').textContent = IS_PHONE ? 'Este canal no está disponible ahora. Toca la pantalla y usa ◀ ▶ para cambiar.' : 'Este canal no está disponible ahora. Prueba ▲▼ para cambiar.';
     $('playerError').classList.remove('hidden');
   }
@@ -1855,6 +1879,7 @@
   if (IS_WEB && !IS_PHONE && !store('listModePCV')) { store('listMode', 'v'); store('listModePCV', '1'); } // PC: vertical por defecto
   var LIST_H = store('listMode') !== 'v', hbFocus = -1;   // -1 = tarjetas · 0..n = botón de tiempo
   function openSide() {
+    if (nowCh && nowCh.vod) { togglePause(); vodTime(); showOsd(); return; }
     sideOpen = true; hbFocus = -1;
     sideGroup = sideGroups().indexOf(zapGroup) >= 0 ? zapGroup : 'Todos';
     $(LIST_H ? 'hbar' : 'side').classList.remove('hidden');   // primero visible: así la vista previa se ubica bien
@@ -2013,6 +2038,7 @@
   }
   function fmtT(s) { s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60), r = s % 60; return (m >= 60 ? Math.floor(m / 60) + ':' + ('0' + m % 60).slice(-2) : m) + ':' + ('0' + r).slice(-2); }
   function seekBy(sec) {
+    if (nowCh && nowCh.vod) { vodSeek(sec); return; }
     var v = $('video'), r = liveRange();
     if (!r || r.end - r.start < 8) { toast('Este canal no permite retroceder'); return; }
     var t = Math.max(r.start + 1, Math.min(r.end, v.currentTime + sec));
@@ -2344,6 +2370,7 @@
   }
   // Canal sobre el que actúan "mantener OK", MENU y los botones de colores
   function contextChannel() {
+    if (mode !== 'none' && nowCh && nowCh.vod) return null;          // película: sin favorito / ocultar
     if (mode === 'full' && sideOpen) return sideList[sideIdx] || null;
     if (mode === 'full') return nowCh;
     if (focused && focused.classList.contains('wt')) { var wt = wallTiles[+focused.getAttribute('data-w')]; return wt ? wt.c : null; }
@@ -2352,6 +2379,218 @@
       return it && !it.isCountry ? it : null;
     }
     return null;
+  }
+
+  // ---------- Películas (portadas; se reproducen en FuturaTV y recuerdan dónde quedaste) ----------
+  // Salen de: las listas M3U de Ajustes que traen videos (.mp4, .mkv…) y channels/peliculas.json.
+  // Además, una fila con las plataformas gratis en español (se abren en su propia app).
+  var MV_PLATFORMS = ['ViX', 'Pluto TV', 'Tubi', 'Plex', 'Ondamedia'];
+  var mvItems = [], mvRowsData = [], mvCur = null, mvLast = { r: 0, i: 0 }, mvHeroTimer = 0, focusByMouse = false;
+  var VOD_RE = /\.(mp4|mkv|webm|m4v|mov|avi)(\?|#|$)/i, VOD_GROUP_RE = /^\s*(vod|pel[ií]culas?|movies?|cine a la carta)\b/i;
+  function isVod(c, group) { return VOD_RE.test(c.url || '') || VOD_GROUP_RE.test(group || ''); }
+  function mvKey(m) { return m.url || m.yt || m.name; }
+  function mvPosAll() { try { return JSON.parse(store('vodPos') || '{}') || {}; } catch (e) { return {}; } }
+  function mvMine() { return loadSet('mvMine'); }
+  function mvSetItems(list) {
+    var seen = {};
+    mvItems = list.filter(function (m) { var k = mvKey(m); if (!k || seen[k]) return false; seen[k] = 1; return true; });
+    if (currentView === 'movies') mvRender();
+  }
+  var mvCatalog = [];             // channels/peliculas.json (se carga una vez)
+  getText('channels/peliculas.json').then(function (t) {
+    var a = JSON.parse(t); if (!Array.isArray(a)) return;
+    mvCatalog = a.filter(function (m) { return m && m.name && (m.url || m.yt); }).map(function (m) {
+      return { name: m.name, logo: m.poster || m.logo || '', url: m.url || '', yt: m.yt || '', group: m.group || 'Películas',
+        year: m.year || '', desc: m.desc || '', src: m.source || '' };
+    });
+    mvSetItems(mvCatalog.concat(mvItems));
+  }).catch(function () { });
+  function mvArt(name) {                // portada de relleno: degradado según el nombre
+    var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return 'radial-gradient(120% 80% at 80% 10%,hsl(' + ((h + 40) % 360) + ',80%,62%) 0%,transparent 55%),' +
+      'linear-gradient(160deg,hsl(' + h + ',55%,26%),#0a0a0c)';
+  }
+  function mvBuildRows() {
+    var rows = [], pos = mvPosAll(), mine = mvMine(), byKey = {};
+    mvItems.forEach(function (m) { byKey[mvKey(m)] = m; });
+    var cont = Object.keys(pos).map(function (k) { var p = pos[k]; return { p: p, m: byKey[k] || p.m }; })
+      .filter(function (x) { return x.m && x.p.t > 30; })
+      .sort(function (a, b) { return b.p.at - a.p.at; }).slice(0, 20).map(function (x) { return x.m; });
+    if (cont.length) rows.push({ name: 'Seguir viendo', wide: true, items: cont });
+    var myl = mvItems.filter(function (m) { return mine[mvKey(m)]; });
+    if (myl.length) rows.push({ name: 'Mi lista', items: myl });
+    var groups = [], gi = {};
+    mvItems.forEach(function (m) {
+      var g = m.group || 'Películas';
+      if (!(g in gi)) { gi[g] = groups.length; groups.push({ name: g, items: [] }); }
+      groups[gi[g]].items.push(m);
+    });
+    groups.forEach(function (g) { rows.push({ name: g.name, items: g.items.slice(0, 120) }); });
+    var plats = APPS.filter(function (a) { return MV_PLATFORMS.indexOf(a.name) >= 0; }).map(function (a) {
+      return { name: a.name, app: a, color: a.color, desc: a.about || '', group: 'Plataformas gratis' };
+    });
+    rows.push({ name: 'Plataformas gratis en español', wide: true, plat: true, items: plats });
+    return rows;
+  }
+  function mvCardHtml(m, r, i, wide, pos) {
+    var p = pos[mvKey(m)], prog = p && p.d ? Math.min(100, Math.round(p.t / p.d * 100)) : 0;
+    var img = m.logo && !m.app ? '<img src="' + escapeHtml(m.logo) + '" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'noimg\');this.remove()">' : '';
+    var sub = m.app ? 'Abrir la app' : [m.src, m.year].filter(Boolean).join(' · ') || m.group || '';
+    return '<div class="mcard focusable' + (img ? '' : ' noimg') + '" data-mr="' + r + '" data-mi="' + i + '">' +
+      '<div class="mc-art" style="background:' + (m.app ? m.color : mvArt(m.name)) + '">' + img +
+      '<div class="mc-ttl">' + escapeHtml(m.name) + '</div>' +
+      (prog ? '<div class="mc-prog"><i style="width:' + prog + '%"></i></div>' : '') + '</div>' +
+      '<div class="mc-cap"><b>' + escapeHtml(m.name) + '</b><span>' + escapeHtml(sub) + '</span></div></div>';
+  }
+  function mvRender() {
+    mvRowsData = mvBuildRows();
+    var pos = mvPosAll();
+    $('mvRows').innerHTML = mvRowsData.map(function (row, r) {
+      return '<div class="mv-row' + (row.wide ? ' wide' : '') + (row.plat ? ' plat' : '') + '"><h2>' + escapeHtml(row.name) + '</h2>' +
+        '<div class="mv-track">' + row.items.map(function (m, i) { return mvCardHtml(m, r, i, row.wide, pos); }).join('') + '</div></div>';
+    }).join('');
+    var has = mvItems.length > 0;
+    $('mvPlay').classList.toggle('hidden', false);
+    if (!mvCur || !has) mvHero(has ? (mvRowsData[0].items[0]) : null, true);
+    else mvHero(mvCur, true);
+  }
+  function mvItemOf(el) {
+    var row = mvRowsData[+el.getAttribute('data-mr')];
+    return row ? row.items[+el.getAttribute('data-mi')] : null;
+  }
+  function mvHero(m, now) {
+    clearTimeout(mvHeroTimer);
+    var draw = function () {
+      mvCur = m;
+      var bg = $('mvBg');
+      if (!m) {                              // aún no hay películas: cómo agregarlas
+        bg.style.backgroundImage = ''; bg.style.background = mvArt('FuturaTV');
+        $('mvTitle').textContent = 'Películas';
+        $('mvMeta').textContent = 'Aquí aparecen las películas de tus listas, con su portada';
+        $('mvDesc').textContent = 'Agrega en Ajustes una lista M3U de películas (videos .mp4, .mkv…) a la que tengas acceso legal. ' +
+          'O abre una de las plataformas gratis en español de más abajo.';
+        $('mvPlay').innerHTML = '＋&nbsp; Agregar una lista'; $('mvList').classList.add('hidden');
+        return;
+      }
+      if (m.logo && !m.app) { bg.style.background = ''; bg.style.backgroundImage = 'url("' + m.logo.replace(/"/g, '%22') + '")'; }
+      else { bg.style.backgroundImage = ''; bg.style.background = m.app ? m.color : mvArt(m.name); }
+      $('mvTitle').textContent = m.name;
+      var p = mvPosAll()[mvKey(m)], left = p && p.d ? Math.max(1, Math.round((p.d - p.t) / 60)) : 0;
+      $('mvMeta').innerHTML = m.app ? 'Plataforma gratis · se abre en su propia app' :
+        [m.src ? '<b>' + escapeHtml(m.src) + '</b>' : '', escapeHtml(m.year || ''), escapeHtml(m.group || ''),
+          left ? '<b>Quedan ' + left + ' min</b>' : ''].filter(Boolean).join(' · ');
+      $('mvDesc').textContent = m.desc || '';
+      $('mvPlay').innerHTML = m.app ? '▶&nbsp; Abrir ' + escapeHtml(m.name) : (left ? '▶&nbsp; Seguir viendo' : '▶&nbsp; Ver');
+      $('mvList').classList.toggle('hidden', !!m.app);
+      $('mvList').innerHTML = mvMine()[mvKey(m)] ? '✓&nbsp; En mi lista' : '＋&nbsp; Mi lista';
+    };
+    if (now) draw(); else mvHeroTimer = setTimeout(draw, 90);   // al pasar rápido no se redibuja en cada tarjeta
+  }
+  function mvScrollTo(el) {
+    var track = el.parentNode, row = track.parentNode, rows = $('mvRows'), pad = IS_PHONE ? 14 : 80;
+    if (!focusByMouse) {
+      var x = el.offsetLeft - track.scrollLeft;
+      if (x < pad) track.scrollLeft = Math.max(0, el.offsetLeft - pad);
+      else if (x + el.offsetWidth > track.clientWidth - pad) track.scrollLeft = el.offsetLeft + el.offsetWidth - track.clientWidth + pad;
+      rows.scrollTop = row.offsetTop;                 // la fila elegida queda arriba
+    }
+    mvLast = { r: +el.getAttribute('data-mr'), i: +el.getAttribute('data-mi') };
+    mvHero(mvItemOf(el));
+  }
+  function mvCard(r, i) { return document.querySelector('.mcard[data-mr="' + r + '"][data-mi="' + i + '"]'); }
+  function mvMove(dir) {                    // flechas en Películas; true = usada
+    if (currentView !== 'movies' || !focused) return false;
+    if (focused.classList.contains('tab')) {
+      if (dir !== 'down') return false;
+      setFocus(!$('mvPlay').classList.contains('hidden') ? $('mvPlay') : mvCard(0, 0)); return true;
+    }
+    if (focused.id === 'mvPlay' || focused.id === 'mvList') {
+      if (dir === 'right' && focused.id === 'mvPlay' && !$('mvList').classList.contains('hidden')) { setFocus($('mvList')); return true; }
+      if (dir === 'left' && focused.id === 'mvList') { setFocus($('mvPlay')); return true; }
+      if (dir === 'down') { setFocus(mvCard(mvLast.r, mvLast.i) || mvCard(0, 0)); return true; }
+      if (dir === 'up') { setFocus(document.querySelector('.tab[data-view="movies"]')); return true; }
+      return true;
+    }
+    if (!focused.classList.contains('mcard')) return false;
+    var r = +focused.getAttribute('data-mr'), i = +focused.getAttribute('data-mi'), t = null;
+    if (dir === 'left') t = mvCard(r, i - 1);
+    else if (dir === 'right') t = mvCard(r, i + 1);
+    else if (dir === 'up') {
+      if (r === 0) { $('mvRows').scrollTop = 0; setFocus($('mvPlay')); return true; }
+      t = mvCard(r - 1, Math.min(i, mvRowsData[r - 1].items.length - 1));
+    } else if (dir === 'down') { if (r + 1 < mvRowsData.length) t = mvCard(r + 1, Math.min(i, mvRowsData[r + 1].items.length - 1)); }
+    if (t) setFocus(t);
+    return true;
+  }
+  function mvOpen(m) {
+    if (!m) { showView('settings'); setFocus($('m3uInput')); toast('Pega el enlace de tu lista de películas y aprieta «＋ Agregar lista»'); return; }
+    if (m.app) { launchApp(m.app); return; }
+    if (m.yt) { openYouTube({ name: m.name, yt: m.yt }); return; }
+    m.vod = true;
+    playChannel([m], 0, 'Películas', 'full');
+  }
+  function mvToggleMine(m) {
+    if (!m || m.app) return;
+    var s = mvMine(), k = mvKey(m);
+    if (s[k]) delete s[k]; else s[k] = 1;
+    saveSet('mvMine', s);
+    toast(s[k] ? '✓ Agregada a Mi lista' : 'Quitada de Mi lista');
+    mvRender(); setFocus($('mvList'));
+  }
+  // Reproducción: guarda el minuto cada 5 s y al salir; al volver a abrirla sigue desde ahí
+  var vodSavedAt = 0;
+  function vodSave(force) {
+    var v = $('video');
+    if (!nowCh || !nowCh.vod || !v.duration || !isFinite(v.duration)) return;
+    if (!force && Date.now() - vodSavedAt < 5000) return;
+    vodSavedAt = Date.now();
+    var all = mvPosAll(), k = mvKey(nowCh);
+    if (v.currentTime > v.duration - 120) delete all[k];          // la terminó
+    else if (v.currentTime > 30) all[k] = { t: Math.round(v.currentTime), d: Math.round(v.duration), at: Date.now(),
+      m: { name: nowCh.name, logo: nowCh.logo, url: nowCh.url, group: nowCh.group, year: nowCh.year, desc: nowCh.desc, src: nowCh.src } };
+    var keys = Object.keys(all).sort(function (a, b) { return all[b].at - all[a].at; });
+    keys.slice(40).forEach(function (x) { delete all[x]; });
+    store('vodPos', JSON.stringify(all));
+  }
+  function vodResume(video, ch) {
+    var p = mvPosAll()[mvKey(ch)];
+    if (!p || p.t < 30) return;
+    var go = function () {
+      video.removeEventListener('loadedmetadata', go);
+      if (nowCh === ch && video.duration && p.t < video.duration - 60) { video.currentTime = p.t; toast('Sigues desde ' + fmtT(p.t)); }
+    };
+    video.addEventListener('loadedmetadata', go);
+  }
+  function vodSeek(sec) {
+    var v = $('video'); if (!v.duration || !isFinite(v.duration)) return;
+    v.currentTime = Math.max(0, Math.min(v.duration - 1, v.currentTime + sec));
+    if (v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () { }); }
+    vodTime(); showOsd();
+  }
+  function vodTime() {
+    var v = $('video'), el = $('vodTime');
+    if (el && nowCh && nowCh.vod) el.textContent = (v.paused ? '⏸  ' : '') + fmtT(v.currentTime) + (v.duration && isFinite(v.duration) ? ' / ' + fmtT(v.duration) : '');
+  }
+  $('video').addEventListener('timeupdate', function () { if (nowCh && nowCh.vod) { vodSave(false); vodTime(); } });
+  $('video').addEventListener('pause', function () { if (nowCh && nowCh.vod) { vodSave(true); vodTime(); showOsd(); } });
+  $('video').addEventListener('ended', function () {
+    if (!nowCh || !nowCh.vod) return;
+    var all = mvPosAll(); delete all[mvKey(nowCh)]; store('vodPos', JSON.stringify(all));
+    stopPlayer(); if (currentView === 'movies') mvRender();
+  });
+  function vodKey(k) {                       // teclas con una película en pantalla completa
+    if (k === KEY.LEFT || k === 412) vodSeek(k === 412 ? -30 : -10);
+    else if (k === KEY.RIGHT || k === 417) vodSeek(k === 417 ? 30 : 10);
+    else if (k === 415) { if ($('video').paused) togglePause(); }
+    else if (k === 19) { if (!$('video').paused) togglePause(); }
+    else if (k === 10252) togglePause();
+    else { vodTime(); showOsd(); }
+  }
+  function vodClose() {                     // ATRÁS en una película: vuelve a las portadas
+    stopPlayer();
+    if (currentView !== 'movies') showView('movies');
+    var k = mvLast; mvRender();
+    setFocus(mvCard(k.r, k.i) || $('mvPlay'));
   }
 
   // ---------- Acciones ----------
@@ -2378,6 +2617,9 @@
     if (el.id === 'tvPair') { tvPair(); return; }
     if (el.id === 'tvForget') { tvForget(); return; }
     if (el.classList.contains('tab')) { showView(el.getAttribute('data-view')); return; }
+    if (el.classList.contains('mcard')) { mvOpen(mvItemOf(el)); return; }
+    if (el.id === 'mvPlay') { mvOpen(mvCur); return; }
+    if (el.id === 'mvList') { mvToggleMine(mvCur); return; }
     if (el.hasAttribute('data-app')) { launchApp(APPS[+el.getAttribute('data-app')]); return; }
     if (el.hasAttribute('data-group')) {
       moveKey = '';
@@ -2466,6 +2708,7 @@
     if (listening) { cancelVoice(); return true; }
     if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
     if (menuOpen) { closeMenu(); return true; }
+    if (mode !== 'none' && nowCh && nowCh.vod) { vodClose(); return true; }
     if (mode === 'full' && sideOpen) { closeSide(); return true; }
     if (mode === 'full' && wallReturn()) return true;   // vino del muro de favoritos: vuelve a él
     if (mode === 'full') { minimize(); return true; }   // pantalla completa -> PiP
@@ -2503,6 +2746,7 @@
     if (mode === 'full' && sideOpen && LIST_H && hbFocus >= 0) { hbAction(HB_CTRL[hbFocus]); bumpSide(); return; }
     if (mode === 'full' && sideOpen && !LIST_H && lmFocus) { toggleListMode(); return; }
     if (mode === 'full' && sideOpen) { playChannel(sideList, sideIdx, sideGroup, 'full'); bumpSide(); return; }
+    if (mode === 'full' && nowCh && nowCh.vod) { togglePause(); vodTime(); showOsd(); return; }
     if (mode === 'full') { openSide(); return; }
     activate(focused);
   }
@@ -2553,6 +2797,7 @@
       e.preventDefault(); return;
     }
 
+    if (mode === 'full' && nowCh && nowCh.vod) { vodKey(k); e.preventDefault(); return; }
     if (mode === 'full') {
       if (k === 412 || k === 417 || k === 415 || k === 19 || k === 10252) {     // teclas de reproducción del control
         if (k === 412) seekBy(-30); else if (k === 417) seekBy(30);
@@ -2586,6 +2831,8 @@
 
     if (mode === 'pip' && (k === KEY.CH_UP || k === KEY.CH_DOWN)) { zap(k === KEY.CH_UP ? -1 : 1); e.preventDefault(); return; }
 
+    var adir = k === KEY.LEFT ? 'left' : k === KEY.RIGHT ? 'right' : k === KEY.UP ? 'up' : k === KEY.DOWN ? 'down' : '';
+    if (adir && !menuOpen && mvMove(adir)) { e.preventDefault(); return; }
     switch (k) {
       case KEY.LEFT: move('left'); break;
       case KEY.RIGHT: move('right'); break;
@@ -2607,7 +2854,7 @@
   document.addEventListener('mouseover', function (e) {
     if (IS_PHONE) return;                    // en celular el "hover" del dedo no mueve el foco
     var el = e.target.closest && e.target.closest('.focusable');
-    if (el && mode !== 'full' && (!menuOpen || el.classList.contains('mbtn'))) setFocus(el);
+    if (el && el !== focused && mode !== 'full' && (!menuOpen || el.classList.contains('mbtn'))) { focusByMouse = true; setFocus(el); focusByMouse = false; }
   });
   document.addEventListener('click', function (e) {
     if (suppressClick) { suppressClick = false; e.preventDefault(); return; }
@@ -3278,7 +3525,7 @@
     if (autoStarted) return;
     autoStarted = true;
     var favList = listFor(FAV_GROUP).filter(function (c) { return !c.yt; });
-    if (!favList.length || mode !== 'none') return;
+    if (!favList.length || mode !== 'none' || currentView === 'movies') return;   // ya está eligiendo una película
     playChannel(favList, 0, FAV_GROUP, 'full');
     // Al abrir (PC, celular y TV) se ve el canal con la lista de canales (vertical u horizontal, la que esté elegida)
     // y a los pocos segundos la lista se esconde sola (si la tocas, se queda abierta un rato más)

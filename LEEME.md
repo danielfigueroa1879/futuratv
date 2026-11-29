@@ -4,12 +4,17 @@ Funciona en:
 - **Caja Android / Chromecast con Google TV / Fire TV Stick** (conectada al TV LG): `dist/FuturaTV.apk`
 - **TV LG directo (webOS)**: `dist/com.laboratorio.mitv_1.2.0_all.ipk`
 
-Tiene dos secciones:
+Tiene estas secciones:
 
 - **Apps**: abre YouTube, Netflix, Prime Video, Disney+, Max, Apple TV, Pluto TV, LG Channels, Spotify y el navegador (todas apps oficiales ya instaladas en el TV).
 - **Canales en vivo**: casi 500 canales y radios chilenos, por categorías (Nacionales, Regionales, Deportes, Temáticos, Cultura, Música y radios, Religiosos, Más canales).
   - Lista principal: <https://m3u.cl/lista/CL.m3u>, que se descarga cada vez que abres la app para tener los enlaces al día. Si no carga, se usa la copia incluida en `app/channels/chile.m3u`.
   - Lista extra (se cambia en **Ajustes**): canales gratuitos de Chile de [iptv-org](https://github.com/iptv-org/iptv). Los repetidos se omiten.
+- **Películas**: portadas grandes, estilo minimalista. Eliges una con el control y se ve dentro de FuturaTV; la app recuerda en qué minuto quedaste (fila **Seguir viendo**) y puedes armar **Mi lista**.
+  - Las películas salen de las listas M3U que agregas en **Ajustes**: las entradas que son videos (`.mp4`, `.mkv`, `.webm`…) o que tienen `group-title` «VOD» / «Películas» van a esta sección en vez de a los canales. La portada es el `tvg-logo` y la fila es el `group-title` (por ejemplo `group-title="VOD | Comedia"` → fila «Comedia»). Usa solo listas a las que tengas acceso legal.
+  - También se pueden poner películas fijas en `app/channels/peliculas.json`: `[{"name": "Título", "poster": "https://…jpg", "url": "https://…mp4", "group": "Comedia", "year": 2019, "desc": "Resumen", "source": "Origen"}]` (en vez de `url` puede ir `"yt": "ID del video"` para abrirla en YouTube).
+  - Al final está la fila **Plataformas gratis en español** (ViX, Pluto TV, Tubi, Plex, Ondamedia): se abren en su propia app (o en su página si la app no está).
+  - Con una película en pantalla: ◀▶ 10 s atrás/adelante · OK pausa · ⏪⏩ 30 s · ATRÁS vuelve a las portadas.
 
 ## Cómo se usa con el control
 
