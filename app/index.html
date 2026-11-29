@@ -17,7 +17,6 @@
     <div class="brand"><img src="img/logo.jpg" alt=""><span class="b1">FUTURA</span><span class="b2">TV</span></div>
     <nav class="tabs" id="tabs">
       <button class="tab focusable" data-view="live">Canales en vivo</button>
-      <button class="tab focusable" data-view="movies">Películas</button>
       <button class="tab focusable" data-view="apps">Apps</button>
       <button class="tab focusable" data-view="settings">Ajustes</button>
       <button class="tab focusable exit-btn" id="exitBtn" title="Cerrar la app"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v8"/><path d="M7.05 6.6a7.5 7.5 0 1 0 9.9 0"/></svg>Salir</button>
@@ -51,28 +50,11 @@
   </main>
   <div class="wall-shade hidden" id="wallShade"></div>
 
-  <!-- PELÍCULAS -->
-  <main class="view hidden" id="view-movies">
-    <section class="mv-hero" id="mvHero">
-      <div class="mv-bgwrap"><div class="mv-bg" id="mvBg"></div></div>
-      <div class="mv-info">
-        <h1 id="mvTitle"></h1>
-        <div class="mv-meta" id="mvMeta"></div>
-        <p class="mv-desc" id="mvDesc"></p>
-        <div class="mv-btns">
-          <button class="mv-btn play focusable" id="mvPlay">▶&nbsp; Ver</button>
-          <button class="mv-btn ghost focusable" id="mvList">＋&nbsp; Mi lista</button>
-        </div>
-      </div>
-    </section>
-    <div class="mv-rows" id="mvRows"></div>
-  </main>
-
   <!-- SETTINGS -->
   <main class="view hidden" id="view-settings">
     <h2>Ajustes</h2>
     <label class="field">
-      <span>Listas extra de canales (M3U) – se suman a los canales incluidos. Pega el enlace de la lista (termina en .m3u o .m3u8) y aprieta «＋ Agregar lista». Si la lista trae películas (videos .mp4, .mkv…), aparecen en «Películas» con su portada.</span>
+      <span>Listas extra de canales (M3U) – se suman a los canales incluidos. Pega el enlace de la lista (termina en .m3u o .m3u8) y aprieta «＋ Agregar lista».</span>
       <input id="m3uInput" class="focusable" type="text" spellcheck="false" autocomplete="off" placeholder="https://…/lista.m3u">
     </label>
     <div class="row">
@@ -162,7 +144,7 @@
       <img id="osdLogo" alt="">
       <div>
         <div class="osd-name" id="osdName"></div>
-        <div class="osd-hint" id="osdHint">▲▼ cambiar canal · OK o ◀ lista de canales · ATRÁS minimizar (PiP)<br>Mantén OK o botón MENU: favorito / ocultar · Amarillo ★ · Rojo ocultar</div>
+        <div class="osd-hint">▲▼ cambiar canal · OK o ◀ lista de canales · ATRÁS minimizar (PiP)<br>Mantén OK o botón MENU: favorito / ocultar · Amarillo ★ · Rojo ocultar</div>
       </div>
     </div>
     <div class="pip-label"><span id="pipName"></span><small>OK en este canal = pantalla completa · ⇲ Mover PiP (arriba) o VERDE = mover · ATRÁS = cerrar</small></div>
