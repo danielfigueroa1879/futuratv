@@ -9,7 +9,7 @@
   // ---------- Configuración ----------
   // id = app en webOS (TV LG) · android = paquetes posibles en Android TV / Google TV / Fire TV.
   // Si una app no está instalada, verás un aviso.
-  var APP_BUILD = '2.16.1';   // lo escribe make-version.py: versión del código que está corriendo
+  var APP_BUILD = '2.16.2';   // lo escribe make-version.py: versión del código que está corriendo
   var IS_ANDROID = typeof window.Android !== 'undefined';
   // ¿Celular/tablet o TV? En Android lo dice la app; en un navegador se deduce por la pantalla táctil.
   var IS_PHONE = (function () {
@@ -497,7 +497,7 @@
     window.open(url || 'https://www.google.com/', '_blank');
   }
   // Sitios web que vienen de fábrica como canales (se abren en el navegador; son favoritos predeterminados)
-  var DEFAULT_WEB = [{ name: 'Fútbol Libre', url: 'https://futbollibrego.org/', builtin: true }];
+  var DEFAULT_WEB = [{ name: 'Fútbol Libre', url: 'https://futbollibrehoy.org/', builtin: true }];
   // Las páginas guardadas con «📺 Canal» en el navegador: se muestran como canales (yt: 'web' = se abren fuera del reproductor)
   function webChannelsLoad() {
     var a = [];
